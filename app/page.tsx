@@ -1,7 +1,11 @@
 
+
 import { KartaUdhetimi } from "@/components/KartaUdhetimi";
 import { HyrjaGitHub } from "@/components/HyrjaGitHub";
 import { lexoUdhetimet, type Udhetim } from "@/lib/udhetimet";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getSql } from "@/lib/db";
 
 export const instant = false;
 
@@ -25,6 +29,29 @@ export default async function Home() {
     );
   }
 
+  let favoritet: string[] = [];
+
+  try {
+    const session = await getServerSession(authOptions);
+    const githubId = (
+      session?.user as { id?: string } | undefined
+    )?.id;
+
+    if (githubId) {
+      const sql = getSql();
+
+      const rows = await sql`
+        SELECT udhetim_id
+        FROM udhetimet_favorit
+        WHERE github_id = ${githubId}
+      `;
+
+      favoritet = rows.map((row) => String(row.udhetim_id));
+    }
+  } catch {
+    favoritet = [];
+  }
+
   return (
     <main>
       <h1>RideShare · Udhëtimet për AAB</h1>
@@ -39,6 +66,7 @@ export default async function Home() {
             <KartaUdhetimi
               key={udhetim.id}
               udhetim={udhetim}
+              fillimishtRuajtur={favoritet.includes(udhetim.id)}
             />
           ))}
         </div>
