@@ -37,20 +37,6 @@ export default async function Kerkesa({
     notFound();
   }
 
-  if (udhetim.vende < 1) {
-    return (
-      <main>
-        <section className="hero">
-          <h1>Nuk ka vende të lira</h1>
-          <p>Ky udhëtim nuk pranon kërkesa të reja.</p>
-          <Link className="action" href={`/udhetimi/${id}`}>
-            Kthehu te udhëtimi
-          </Link>
-        </section>
-      </main>
-    );
-  }
-
   return (
     <main>
       <section className="hero">
@@ -62,11 +48,7 @@ export default async function Kerkesa({
         </p>
         <p>Ora: {udhetim.ora}</p>
 
-        <p>
-          Kjo është një demonstrim i kërkesës për rezervim.
-          Ende nuk ruhet asnjë rezervim në databazë.
-        </p>
-<ZgjedhVendtakimin />
+<ZgjedhVendtakimin udhetimId={udhetim.id} />
         <Link className="action" href={`/udhetimi/${id}`}>
           Kthehu te detajet
         </Link>
