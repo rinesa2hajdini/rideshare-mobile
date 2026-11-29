@@ -2,6 +2,8 @@ import Link from "next/link";
 import Hyrja from "@/components/Hyrja";
 import { profiliIm } from "@/lib/lejet";
 import { ruajOren } from "./actions";
+import Njoftimet from "@/components/Njoftimet";
+
 
 export const instant = false;
 
@@ -54,6 +56,7 @@ export default async function PanelPage({
       )}
 
       <Hyrja brenda={Boolean(profili)} />
+      {profili && <Njoftimet />}
 
       {profili?.roli === "shofer" ? (
         <form action={ruajOren}>

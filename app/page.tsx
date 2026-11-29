@@ -1,5 +1,5 @@
 
-
+import Link from "next/link";
 import { KartaUdhetimi } from "@/components/KartaUdhetimi";
 import { HyrjaGitHub } from "@/components/HyrjaGitHub";
 import { lexoUdhetimet, type Udhetim } from "@/lib/udhetimet";
@@ -56,6 +56,13 @@ export default async function Home() {
     <main>
       <h1>RideShare · Udhëtimet për AAB</h1>
       <HyrjaGitHub />
+
+      <p>
+        <Link className="action" href="/panel">
+          Njoftimet e mia
+        </Link>
+      </p>
+
       <p>Burimi: Neon · të dhëna fiktive për ushtrime</p>
 
       {udhetimet.length === 0 ? (
@@ -74,3 +81,4 @@ export default async function Home() {
     </main>
   );
 }
+

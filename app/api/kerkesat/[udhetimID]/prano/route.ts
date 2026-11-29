@@ -57,7 +57,7 @@ export async function POST(
             SELECT id FROM udhetimi
           )
           AND statusi = 'ne pritje'
-        RETURNING id, udhetim_id, statusi
+        RETURNING id, udhetim_id, udhetar_id, statusi
       ),
       zbrit_vend AS (
         UPDATE udhetimet
@@ -68,11 +68,28 @@ export async function POST(
           AND shofer_id = ${profili.id}
           AND vende > 0
         RETURNING id, vende
+      ),
+      krijo_njoftimin AS (
+        INSERT INTO njoftimet (
+          kerkesa_id,
+          marresi_id,
+          lloji
+        )
+        SELECT
+          p.id,
+          p.udhetar_id,
+          'pranuar'
+        FROM prano_kerkesen p
+        JOIN zbrit_vend z
+          ON z.id = p.udhetim_id
+        ON CONFLICT (kerkesa_id) DO NOTHING
+        RETURNING id
       )
       SELECT
         p.id,
         p.statusi,
-        z.vende
+        z.vende,
+        (SELECT COUNT(*) FROM krijo_njoftimin) AS njoftime_te_reja
       FROM prano_kerkesen p
       JOIN zbrit_vend z
         ON z.id = p.udhetim_id
