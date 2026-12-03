@@ -55,6 +55,7 @@ export default function FaqjaShoferit({
       }
 
       setKerkesat(teDhenat.kerkesat);
+      setVende(teDhenat.vende);
       setMesazhi("");
     } catch {
       setMesazhi("Po rilidhemi. Provo përsëri.");
@@ -95,6 +96,7 @@ export default function FaqjaShoferit({
 
       if (!pergjigjja.ok) {
         setMesazhi(teDhenat.error ?? "Kërkesa nuk u pranua.");
+        await lexoKerkesat();
         return;
       }
 
@@ -115,6 +117,7 @@ export default function FaqjaShoferit({
 
         <p>Udhëtimi: {udhetimId}</p>
         <p>Kontroll automatik çdo 5 sekonda.</p>
+        <p>Vende të lira: {vende ?? "Duke u ngarkuar..."}</p>
 
         {mesazhi && (
           <p role="status" aria-live="polite">
@@ -158,3 +161,4 @@ export default function FaqjaShoferit({
     </main>
   );
 }
+

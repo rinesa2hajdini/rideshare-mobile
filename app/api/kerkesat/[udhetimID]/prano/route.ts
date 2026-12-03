@@ -10,6 +10,7 @@ export async function POST(
   { params }: { params: Promise<{ udhetimID: string }> }
 ) {
   try {
+    // 1. Kontrollo sesionin dhe profilin
     const session = await getServerSession(authOptions);
     const profili = await profiliIm();
 
@@ -27,9 +28,38 @@ export async function POST(
       );
     }
 
+    // 2. ID e udhëtimit ruhet si tekst
     const { udhetimID } = await params;
-    const body = await request.json();
-    const kerkesaId = Number(body.kerkesaId);
+
+    if (
+      typeof udhetimID !== "string" ||
+      !udhetimID.trim() ||
+      udhetimID.length > 100
+    ) {
+      return NextResponse.json(
+        { error: "ID-ja e udhëtimit nuk është valide." },
+        { status: 400 }
+      );
+    }
+
+    // 3. Lexo dhe valido të dhënat
+    const body = await request.json().catch(() => null);
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { error: "Të dhënat e kërkesës nuk janë valide." },
+        { status: 400 }
+      );
+    }
+
+    const rawId = body.kerkesaId;
+
+    const kerkesaId =
+      typeof rawId === "number"
+        ? rawId
+        : typeof rawId === "string" && /^\d+$/.test(rawId)
+          ? Number(rawId)
+          : NaN;
 
     if (!Number.isSafeInteger(kerkesaId) || kerkesaId < 1) {
       return NextResponse.json(
@@ -40,6 +70,7 @@ export async function POST(
 
     const sql = getSql();
 
+    // 4. Pranimi dhe zbritja e vendit në një query atomik
     const rows = await sql`
       WITH udhetimi AS MATERIALIZED (
         SELECT id
@@ -49,26 +80,44 @@ export async function POST(
           AND vende > 0
         FOR UPDATE
       ),
-      prano_kerkesen AS (
-        UPDATE kerkesat
-        SET statusi = 'pranuar'
+
+      kerkesa_ne_pritje AS MATERIALIZED (
+        SELECT id, udhetim_id, udhetar_id
+        FROM kerkesat
         WHERE id = ${kerkesaId}
           AND udhetim_id IN (
             SELECT id FROM udhetimi
           )
           AND statusi = 'ne pritje'
-        RETURNING id, udhetim_id, udhetar_id, statusi
+        FOR UPDATE
       ),
+
       zbrit_vend AS (
         UPDATE udhetimet
         SET vende = vende - 1
         WHERE id IN (
-          SELECT udhetim_id FROM prano_kerkesen
+          SELECT udhetim_id
+          FROM kerkesa_ne_pritje
         )
-          AND shofer_id = ${profili.id}
           AND vende > 0
         RETURNING id, vende
       ),
+
+      prano_kerkesen AS (
+        UPDATE kerkesat
+        SET statusi = 'pranuar'
+        WHERE id IN (
+          SELECT id
+          FROM kerkesa_ne_pritje
+        )
+          AND udhetim_id IN (
+            SELECT id
+            FROM zbrit_vend
+          )
+          AND statusi = 'ne pritje'
+        RETURNING id, udhetim_id, udhetar_id, statusi
+      ),
+
       krijo_njoftimin AS (
         INSERT INTO njoftimet (
           kerkesa_id,
@@ -80,26 +129,29 @@ export async function POST(
           p.udhetar_id,
           'pranuar'
         FROM prano_kerkesen p
-        JOIN zbrit_vend z
-          ON z.id = p.udhetim_id
         ON CONFLICT (kerkesa_id) DO NOTHING
         RETURNING id
       )
+
       SELECT
         p.id,
         p.statusi,
         z.vende,
-        (SELECT COUNT(*) FROM krijo_njoftimin) AS njoftime_te_reja
+        (
+          SELECT COUNT(*)
+          FROM krijo_njoftimin
+        ) AS njoftime_te_reja
       FROM prano_kerkesen p
       JOIN zbrit_vend z
         ON z.id = p.udhetim_id
     `;
 
+    // 5. Kontrollo rezultatin e databazës
     if (rows.length === 0) {
       return NextResponse.json(
         {
           error:
-            "Kërkesa nuk mund të pranohet. Mund të jetë pranuar më parë ose nuk ka vende të lira.",
+            "Kërkesa nuk mund të pranohet. Mund të jetë pranuar më parë, nuk të përket ty ose nuk ka vende të lira.",
         },
         { status: 409 }
       );
@@ -111,7 +163,10 @@ export async function POST(
     });
 
   } catch (error) {
-    console.error("Gabim gjatë pranimit të kërkesës:", error);
+    console.error(
+      "Gabim gjatë pranimit të kërkesës:",
+      error
+    );
 
     return NextResponse.json(
       { error: "Kërkesa nuk mund të pranohet." },
