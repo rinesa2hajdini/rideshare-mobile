@@ -11,9 +11,35 @@ export const instant = false;
 
 export default async function Home() {
   let udhetimet: Udhetim[];
+  let favoritet: string[] = [];
 
   try {
-    udhetimet = await lexoUdhetimet();
+    const [udhetimetResult, sessionResult] = await Promise.all([
+      lexoUdhetimet(),
+      getServerSession(authOptions),
+    ]);
+
+    udhetimet = udhetimetResult;
+
+    const githubId = (
+      sessionResult?.user as { id?: string } | undefined
+    )?.id;
+
+    if (githubId) {
+      try {
+        const sql = getSql();
+
+        const rows = await sql`
+          SELECT udhetim_id
+          FROM udhetimet_favorit
+          WHERE github_id = ${githubId}
+        `;
+
+        favoritet = rows.map((row) => String(row.udhetim_id));
+      } catch {
+        favoritet = [];
+      }
+    }
   } catch {
     return (
       <main>
@@ -27,29 +53,6 @@ export default async function Home() {
         </a>
       </main>
     );
-  }
-
-  let favoritet: string[] = [];
-
-  try {
-    const session = await getServerSession(authOptions);
-    const githubId = (
-      session?.user as { id?: string } | undefined
-    )?.id;
-
-    if (githubId) {
-      const sql = getSql();
-
-      const rows = await sql`
-        SELECT udhetim_id
-        FROM udhetimet_favorit
-        WHERE github_id = ${githubId}
-      `;
-
-      favoritet = rows.map((row) => String(row.udhetim_id));
-    }
-  } catch {
-    favoritet = [];
   }
 
   return (
@@ -81,4 +84,3 @@ export default async function Home() {
     </main>
   );
 }
-
